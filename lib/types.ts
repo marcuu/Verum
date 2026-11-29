@@ -110,6 +110,7 @@ export type Rock = {
   aim_id: number | null;
   intent: string | null;
   reflection: string | null;
+  resolved_at?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -117,7 +118,7 @@ export type Rock = {
 export type RockInput = Pick<
   Rock,
   "title" | "start_date" | "end_date" | "category" | "tier" | "status"
-> & { aim_id?: number | null };
+> & { aim_id?: number | null; forecast_p?: number | null };
 
 export const AIM_STATUSES = ["open", "done", "dropped"] as const;
 export type AimStatus = (typeof AIM_STATUSES)[number];
@@ -131,8 +132,11 @@ export type Aim = {
   target_year: number | null;
   forecast_p: number | null;
   status: AimStatus;
+  resolved_at?: string | null;
   created_at?: string;
   updated_at?: string;
 };
 
-export type AimInput = Pick<Aim, "title" | "chapter_id" | "category" | "target_year" | "status">;
+export type AimInput = Pick<Aim, "title" | "chapter_id" | "category" | "target_year" | "status"> & {
+  forecast_p?: number | null;
+};

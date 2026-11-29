@@ -13,6 +13,7 @@ import { MAX_AIM_TITLE } from "@/lib/aims";
 import { ROCK_CATEGORY_META, ROCK_TIER_META } from "@/lib/rocks";
 import { AIM_STATUSES, ROCK_CATEGORIES } from "@/lib/types";
 import type { Aim, AimInput, AimStatus, Chapter, Rock, RockCategory } from "@/lib/types";
+import ForecastInput from "@/components/ForecastInput";
 
 type Detail = { aim: Aim; chapter: Chapter | null; rocks: Rock[] };
 
@@ -40,6 +41,7 @@ export default function AimDetail() {
           category: d.aim.category,
           target_year: d.aim.target_year,
           status: d.aim.status,
+          forecast_p: d.aim.forecast_p,
         });
       })
       .catch(() => {
@@ -71,7 +73,11 @@ export default function AimDetail() {
     try {
       const { aim: next } = await api<{ aim: Aim }>(`/aims/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({ ...draft, title: draft.title.trim() }),
+        body: JSON.stringify(
+          aim.status === "open"
+            ? { ...draft, title: draft.title.trim() }
+            : { ...draft, forecast_p: undefined, title: draft.title.trim() }
+        ),
       });
       setDetail((d) =>
         d ? { ...d, aim: next, chapter: chapters.find((c) => c.id === next.chapter_id) ?? null } : d
@@ -108,7 +114,9 @@ export default function AimDetail() {
       <p className="anchor-meta">
         {ROCK_CATEGORY_META[aim.category].label}
         {aim.target_year !== null && ` · by ${aim.target_year}`}
-        {chapter && ` · ${chapter.title}`} · {aim.status} · {done} of {rocks.length} rocks done
+        {chapter && ` · ${chapter.title}`} · {aim.status}
+        {aim.forecast_p !== null && ` · forecast ${Math.round(aim.forecast_p * 100)}%`} · {done} of{" "}
+        {rocks.length} rocks done
       </p>
 
       <section className="plan-day-rocks" aria-label="Rocks serving this aim">
@@ -201,6 +209,11 @@ export default function AimDetail() {
               ))}
             </select>
           </label>
+          <ForecastInput
+            value={draft.forecast_p}
+            locked={aim.status !== "open"}
+            onChange={(p) => setDraft({ ...draft, forecast_p: p })}
+          />
           <label>
             <span>Status</span>
             <select

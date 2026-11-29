@@ -138,6 +138,7 @@ export default function RockDetail() {
         {rock.start_date === rock.end_date ? rock.start_date : `${rock.start_date} → ${rock.end_date}`} ·{" "}
         {ROCK_CATEGORY_META[rock.category].label} · {ROCK_TIER_META[rock.tier].label} ·{" "}
         {ROCK_STATUS_LABEL[rock.status]}
+        {rock.forecast_p !== null && ` · forecast ${Math.round(rock.forecast_p * 100)}%`}
         {aim && (
           <>
             {" · serves "}

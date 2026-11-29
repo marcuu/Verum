@@ -143,6 +143,16 @@ export default function YearPlan() {
         {stats.passedUnplanned} passed unplanned
       </p>
 
+      <p className="plan-links">
+        <Link className="plan-link" href={`/review/${year}`}>
+          {year} in review
+        </Link>
+        {" · "}
+        <Link className="plan-link" href="/calibration">
+          Calibration
+        </Link>
+      </p>
+
       {loaded && view.noMisogi && (
         <p className="plan-flag">
           No misogi booked for {year} — the one big, hard thing that defines the year.

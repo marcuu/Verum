@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MAX_ROCK_TITLE, ROCK_CATEGORY_META, ROCK_STATUS_LABEL, ROCK_TIER_META } from "@/lib/rocks";
 import { ROCK_CATEGORIES, ROCK_STATUSES, ROCK_TIERS } from "@/lib/types";
+import ForecastInput from "@/components/ForecastInput";
 import type { Aim, Rock, RockCategory, RockInput, RockStatus, RockTier } from "@/lib/types";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,6 +17,7 @@ export function emptyRock(defaultDate = ""): RockInput {
     tier: "monthly",
     status: "planned",
     aim_id: null,
+    forecast_p: null,
   };
 }
 
@@ -28,6 +30,7 @@ export function rockToInput(r: Rock): RockInput {
     tier: r.tier,
     status: r.status,
     aim_id: r.aim_id,
+    forecast_p: r.forecast_p,
   };
 }
 
@@ -43,6 +46,8 @@ type Props = {
 // Add or edit one rock. Keyed by the caller so switching rocks resets it.
 export default function RockForm({ initial, aims = [], editing, onSubmit, onCancel, onDelete }: Props) {
   const [draft, setDraft] = useState<RockInput>(initial);
+  // Locked if it was already resolved when the form opened.
+  const forecastLocked = initial.status !== "planned";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -74,7 +79,13 @@ export default function RockForm({ initial, aims = [], editing, onSubmit, onCanc
         e.preventDefault();
         if (valid && !busy)
           void run(
-            () => onSubmit({ ...draft, title: draft.title.trim() }),
+            () => {
+              const { forecast_p, ...rest } = draft;
+              // Never send a locked forecast back: the API refuses changes.
+              return onSubmit(
+                forecastLocked ? { ...rest, title: draft.title.trim() } : { ...rest, forecast_p, title: draft.title.trim() }
+              );
+            },
             "Couldn't save that rock."
           );
       }}
@@ -161,6 +172,11 @@ export default function RockForm({ initial, aims = [], editing, onSubmit, onCanc
           </select>
         </label>
       )}
+      <ForecastInput
+        value={draft.forecast_p}
+        locked={forecastLocked}
+        onChange={(p) => setDraft({ ...draft, forecast_p: p })}
+      />
       {editing && (
         <label>
           <span>Status</span>

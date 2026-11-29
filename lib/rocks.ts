@@ -2,6 +2,7 @@
 // the API routes and the Year view.
 
 import { isValidDayString } from "@/lib/dates";
+import { parseForecast } from "@/lib/forecast";
 import { ACCENTS } from "@/lib/lifePlan";
 import { ROCK_CATEGORIES, ROCK_STATUSES, ROCK_TIERS } from "@/lib/types";
 import type { Rock, RockCategory, RockInput, RockStatus, RockTier } from "@/lib/types";
@@ -76,6 +77,11 @@ export function parseRockInput(
   if ("status" in b) {
     if (!oneOf(ROCK_STATUSES, b.status)) return { ok: false, error: "unknown status" };
     out.status = b.status;
+  }
+  if ("forecast_p" in b) {
+    const f = parseForecast(b.forecast_p);
+    if (!f.ok) return { ok: false, error: "forecast_p must be a probability 0–1 or null" };
+    out.forecast_p = f.value;
   }
   if ("aim_id" in b) {
     if (b.aim_id === null || b.aim_id === "") out.aim_id = null;

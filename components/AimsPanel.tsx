@@ -7,6 +7,7 @@ import { MAX_AIM_TITLE } from "@/lib/aims";
 import { ROCK_CATEGORY_META } from "@/lib/rocks";
 import { ROCK_CATEGORIES } from "@/lib/types";
 import type { Aim, AimInput, Chapter, RockCategory } from "@/lib/types";
+import ForecastInput from "@/components/ForecastInput";
 
 const EMPTY: AimInput = {
   title: "",
@@ -14,6 +15,7 @@ const EMPTY: AimInput = {
   category: "adventure",
   target_year: null,
   status: "open",
+  forecast_p: null,
 };
 
 type Props = {
@@ -66,6 +68,7 @@ export default function AimsPanel({ aims, chapters, onCreate }: Props) {
                   {a.target_year !== null && ` · by ${a.target_year}`}
                   {a.chapter_id !== null && chapterTitle.has(a.chapter_id) &&
                     ` · ${chapterTitle.get(a.chapter_id)}`}
+                  {a.forecast_p !== null && ` · ${Math.round(a.forecast_p * 100)}%`}
                   {a.status !== "open" && ` · ${a.status}`}
                 </span>
               </span>
@@ -118,6 +121,10 @@ export default function AimsPanel({ aims, chapters, onCreate }: Props) {
             }
           />
         </label>
+        <ForecastInput
+          value={draft.forecast_p}
+          onChange={(p) => setDraft({ ...draft, forecast_p: p })}
+        />
         {chapters.length > 0 && (
           <label>
             <span>Chapter (optional)</span>

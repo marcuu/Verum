@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireAuth } from "@/lib/auth";
-import { isValidDayString } from "@/lib/dates";
+import { isValidDayString, utcTs } from "@/lib/dates";
 import { T_ROCKS } from "@/lib/constants";
 import { badReference, isForeignKeyViolation, serverError } from "@/lib/apiError";
 import { normaliseRock, parseRockInput } from "@/lib/rocks";
+import { resolutionPatch } from "@/lib/forecast";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await getSupabaseAdmin()
     .from(T_ROCKS)
-    .insert(parsed.value)
+    .insert({ ...parsed.value, ...resolutionPatch("planned", parsed.value.status, utcTs()) })
     .select("*")
     .single();
 
