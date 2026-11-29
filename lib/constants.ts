@@ -39,5 +39,6 @@ export const T_NOTIFICATION_SUBSCRIPTIONS = "verum_notification_subscriptions";
 export const T_NOTIFICATION_DELIVERIES = "verum_notification_deliveries";
 export const T_ANCHORS = "verum_anchors";
 export const T_LIFE_SETTINGS = "verum_life_settings";
+export const T_CHAPTERS = "verum_chapters";
 
 export const isCore = (score: number) => score >= CORE_THRESHOLD;

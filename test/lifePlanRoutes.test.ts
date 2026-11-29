@@ -40,6 +40,8 @@ vi.mock("@/lib/supabase", () => ({
 import { GET as listAnchors, POST as createAnchor } from "@/app/api/anchors/route";
 import { PATCH as patchAnchor, DELETE as deleteAnchor } from "@/app/api/anchors/[id]/route";
 import { GET as getSettings, PUT as putSettings } from "@/app/api/life-settings/route";
+import { GET as listChapters, POST as createChapter } from "@/app/api/chapters/route";
+import { PATCH as patchChapter, DELETE as deleteChapter } from "@/app/api/chapters/[id]/route";
 
 const req = (url: string, method: string, body?: unknown) =>
   new NextRequest(`http://localhost:3000${url}`, {
@@ -73,6 +75,10 @@ describe("life plan routes: auth", () => {
     expect((await deleteAnchor(req("/api/anchors/1", "DELETE"), ctx("1"))).status).toBe(401);
     expect((await getSettings()).status).toBe(401);
     expect((await putSettings(req("/api/life-settings", "PUT", {}))).status).toBe(401);
+    expect((await listChapters()).status).toBe(401);
+    expect((await createChapter(req("/api/chapters", "POST", {}))).status).toBe(401);
+    expect((await patchChapter(req("/api/chapters/1", "PATCH", {}), ctx("1"))).status).toBe(401);
+    expect((await deleteChapter(req("/api/chapters/1", "DELETE"), ctx("1"))).status).toBe(401);
     expect(writes).toHaveLength(0);
   });
 
@@ -130,5 +136,43 @@ describe("life plan routes: validation and writes", () => {
     expect(put.status).toBe(200);
     expect(await put.json()).toMatchObject({ dob: "1990-05-01", life_years: 90 });
     expect(writes[0].op).toBe("upsert");
+  });
+});
+
+describe("chapter routes", () => {
+  beforeEach(login);
+
+  it("creates a valid chapter and 400s an inverted one", async () => {
+    rowResult = { data: { id: 1 }, error: null };
+    const ok = await createChapter(
+      req("/api/chapters", "POST", { title: "Early", start_date: "2000-01-01" })
+    );
+    expect(ok.status).toBe(200);
+    expect(writes[0]).toEqual({
+      op: "insert",
+      row: { title: "Early", start_date: "2000-01-01", end_date: null, theme: null },
+    });
+
+    const bad = await createChapter(
+      req("/api/chapters", "POST", { title: "x", start_date: "2001-01-01", end_date: "2000-01-01" })
+    );
+    expect(bad.status).toBe(400);
+    expect(writes).toHaveLength(1);
+  });
+
+  it("rejects a PATCH that would invert the stored range", async () => {
+    rowResult = { data: { start_date: "2010-01-01", end_date: null }, error: null };
+    const res = await patchChapter(
+      req("/api/chapters/1", "PATCH", { end_date: "2005-01-01" }),
+      ctx("1")
+    );
+    expect(res.status).toBe(400);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("404s a PATCH to a missing chapter", async () => {
+    rowResult = { data: null, error: null };
+    const res = await patchChapter(req("/api/chapters/9", "PATCH", { title: "y" }), ctx("9"));
+    expect(res.status).toBe(404);
   });
 });

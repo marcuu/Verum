@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, todayISO } from "@/lib/client";
 import { buildRemaining } from "@/lib/lifeCounters";
 import { useLifeSettings } from "@/lib/useLifeSettings";
-import type { Anchor, AnchorInput, Entry } from "@/lib/types";
+import type { Anchor, AnchorInput, Chapter, ChapterInput, Entry } from "@/lib/types";
 import LifeCalendar from "@/components/LifeCalendar";
 import RemainingPanel from "@/components/RemainingPanel";
 import AnchorsPanel from "@/components/AnchorsPanel";
 import LifeSettingsForm from "@/components/LifeSettingsForm";
+import ChaptersPanel from "@/components/ChaptersPanel";
 
+const byStart = (a: Chapter, b: Chapter) =>
+  a.start_date < b.start_date ? -1 : a.start_date > b.start_date ? 1 : a.id - b.id;
 const byDate = (a: Anchor, b: Anchor) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id);
 
 // The Life tab: the existing life grid, now with the plan laid over it —
@@ -17,13 +20,16 @@ const byDate = (a: Anchor, b: Anchor) => (a.date < b.date ? -1 : a.date > b.date
 export default function LifePlan({ entries }: { entries: Entry[] }) {
   const { settings, save } = useLifeSettings();
   const [anchors, setAnchors] = useState<Anchor[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    api<Anchor[]>("/anchors")
-      .then((data) => {
-        if (!cancelled) setAnchors(data);
+    Promise.all([api<Anchor[]>("/anchors"), api<Chapter[]>("/chapters")])
+      .then(([a, c]) => {
+        if (cancelled) return;
+        setAnchors(a);
+        setChapters(c);
       })
       .catch(() => {
         if (!cancelled) setLoadError(true);
@@ -56,17 +62,45 @@ export default function LifePlan({ entries }: { entries: Entry[] }) {
     setAnchors((prev) => prev.filter((a) => a.id !== id));
   }, []);
 
+  const onCreateChapter = useCallback(async (input: ChapterInput) => {
+    const { chapter } = await api<{ chapter: Chapter }>("/chapters", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    setChapters((prev) => [...prev, chapter].sort(byStart));
+  }, []);
+
+  const onUpdateChapter = useCallback(async (id: number, input: ChapterInput) => {
+    const { chapter } = await api<{ chapter: Chapter }>(`/chapters/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+    setChapters((prev) => prev.map((c) => (c.id === id ? chapter : c)).sort(byStart));
+  }, []);
+
+  const onDeleteChapter = useCallback(async (id: number) => {
+    await api(`/chapters/${id}`, { method: "DELETE" });
+    setChapters((prev) => prev.filter((c) => c.id !== id));
+  }, []);
+
   if (!settings) return null;
 
   return (
     <>
       <RemainingPanel model={remaining} />
-      {loadError && <p className="marker-error">Couldn&rsquo;t load anchors.</p>}
+      {loadError && <p className="marker-error">Couldn&rsquo;t load the life plan.</p>}
       <LifeCalendar
         entries={entries}
         dob={settings.dob}
         lifeYears={settings.life_years}
         anchors={anchors}
+        chapters={chapters}
+      />
+      <ChaptersPanel
+        chapters={chapters}
+        onCreate={onCreateChapter}
+        onUpdate={onUpdateChapter}
+        onDelete={onDeleteChapter}
       />
       <AnchorsPanel
         anchors={anchors}
