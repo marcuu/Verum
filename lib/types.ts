@@ -85,3 +85,32 @@ export type Chapter = {
 };
 
 export type ChapterInput = Pick<Chapter, "title" | "start_date" | "end_date" | "theme">;
+
+export const ROCK_CATEGORIES = ["adventure", "family", "health", "work", "other"] as const;
+export type RockCategory = (typeof ROCK_CATEGORIES)[number];
+
+export const ROCK_TIERS = ["misogi", "monthly", "other"] as const;
+export type RockTier = (typeof ROCK_TIERS)[number];
+
+export const ROCK_STATUSES = ["planned", "done", "dropped"] as const;
+export type RockStatus = (typeof ROCK_STATUSES)[number];
+
+// Row of verum_rocks. forecast_p arrives as a string from PostgREST numeric;
+// the API normalises it to a number.
+export type Rock = {
+  id: number;
+  title: string;
+  start_date: string;
+  end_date: string;
+  category: RockCategory;
+  tier: RockTier;
+  forecast_p: number | null;
+  status: RockStatus;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type RockInput = Pick<
+  Rock,
+  "title" | "start_date" | "end_date" | "category" | "tier" | "status"
+>;

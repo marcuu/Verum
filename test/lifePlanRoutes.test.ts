@@ -23,7 +23,7 @@ const writes: Array<{ op: string; row: unknown }> = [];
 let rowResult: { data: unknown; error: unknown } = { data: null, error: null };
 function chain() {
   const c: Record<string, unknown> = {};
-  for (const m of ["select", "order", "eq", "single", "maybeSingle"]) c[m] = () => c;
+  for (const m of ["select", "order", "eq", "lte", "gte", "single", "maybeSingle"]) c[m] = () => c;
   for (const op of ["insert", "update", "upsert", "delete"]) {
     c[op] = (row?: unknown) => {
       writes.push({ op, row });
@@ -42,6 +42,8 @@ import { PATCH as patchAnchor, DELETE as deleteAnchor } from "@/app/api/anchors/
 import { GET as getSettings, PUT as putSettings } from "@/app/api/life-settings/route";
 import { GET as listChapters, POST as createChapter } from "@/app/api/chapters/route";
 import { PATCH as patchChapter, DELETE as deleteChapter } from "@/app/api/chapters/[id]/route";
+import { GET as listRocks, POST as createRock } from "@/app/api/rocks/route";
+import { PATCH as patchRock, DELETE as deleteRock } from "@/app/api/rocks/[id]/route";
 
 const req = (url: string, method: string, body?: unknown) =>
   new NextRequest(`http://localhost:3000${url}`, {
@@ -79,6 +81,10 @@ describe("life plan routes: auth", () => {
     expect((await createChapter(req("/api/chapters", "POST", {}))).status).toBe(401);
     expect((await patchChapter(req("/api/chapters/1", "PATCH", {}), ctx("1"))).status).toBe(401);
     expect((await deleteChapter(req("/api/chapters/1", "DELETE"), ctx("1"))).status).toBe(401);
+    expect((await listRocks(req("/api/rocks", "GET"))).status).toBe(401);
+    expect((await createRock(req("/api/rocks", "POST", {}))).status).toBe(401);
+    expect((await patchRock(req("/api/rocks/1", "PATCH", {}), ctx("1"))).status).toBe(401);
+    expect((await deleteRock(req("/api/rocks/1", "DELETE"), ctx("1"))).status).toBe(401);
     expect(writes).toHaveLength(0);
   });
 
@@ -174,5 +180,36 @@ describe("chapter routes", () => {
     rowResult = { data: null, error: null };
     const res = await patchChapter(req("/api/chapters/9", "PATCH", { title: "y" }), ctx("9"));
     expect(res.status).toBe(404);
+  });
+});
+
+describe("rock routes", () => {
+  beforeEach(login);
+
+  it("lists with a window and normalises forecast_p", async () => {
+    rowResult = { data: [{ id: 1, forecast_p: "0.250" }], error: null };
+    const res = await listRocks(req("/api/rocks?from=2026-01-01&to=2026-12-31", "GET"));
+    expect(res.status).toBe(200);
+    expect((await res.json())[0].forecast_p).toBe(0.25);
+    expect((await listRocks(req("/api/rocks?from=nope", "GET"))).status).toBe(400);
+  });
+
+  it("creates a valid rock and 400s an invalid one", async () => {
+    rowResult = { data: { id: 1, forecast_p: null }, error: null };
+    const ok = await createRock(
+      req("/api/rocks", "POST", { title: "Lakes", start_date: "2027-05-01", end_date: "2027-05-03", tier: "misogi" })
+    );
+    expect(ok.status).toBe(200);
+    expect(writes[0].op).toBe("insert");
+    const bad = await createRock(req("/api/rocks", "POST", { title: "x", start_date: "2027-05-03", end_date: "2027-05-01" }));
+    expect(bad.status).toBe(400);
+    expect(writes).toHaveLength(1);
+  });
+
+  it("rejects a PATCH that would invert the stored range", async () => {
+    rowResult = { data: { start_date: "2027-05-01", end_date: "2027-05-03" }, error: null };
+    const res = await patchRock(req("/api/rocks/1", "PATCH", { end_date: "2027-04-01" }), ctx("1"));
+    expect(res.status).toBe(400);
+    expect(writes).toHaveLength(0);
   });
 });

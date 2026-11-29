@@ -2224,3 +2224,235 @@ li:focus-within .actions {
   padding-right: calc((100% - var(--label)) * (51 - var(--chapter-x)) / 52);
   text-align: right;
 }
+
+/* ============ LIFE PLAN — Year view (the year at a glance) ============
+   12 month rows × 31 day columns. Rocks are bars laid into lanes beneath
+   the day strip; day cells span every lane so weekend shading runs through.
+   On narrow screens the grid keeps a legible minimum width and scrolls
+   sideways inside its own container (month labels stay pinned). */
+.wrap--wide {
+  max-width: 1120px;
+}
+
+.plan-year,
+.plan-day {
+  margin-top: 3.5rem;
+}
+
+.plan-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plan-nav h1 {
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-nav a {
+  display: inline-flex;
+  padding: 0.35rem;
+  color: var(--muted);
+  border-radius: var(--r);
+}
+
+.plan-nav a:hover {
+  color: var(--ink);
+}
+
+.plan-counter {
+  margin: 1.25rem 0 0.25rem;
+  color: var(--ink-2);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-flag {
+  margin: 0.25rem 0 0;
+  color: color-mix(in srgb, #d89b48 75%, var(--ink));
+  font-size: 0.85rem;
+}
+
+.ym-scroll {
+  margin-top: 1rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.ym-grid {
+  --ym-label: 3rem;
+  --ym-gap: 2px;
+  min-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ym-row {
+  display: grid;
+  grid-template-columns: var(--ym-label) repeat(31, minmax(0, 1fr));
+  grid-template-rows: 0.9rem repeat(var(--lanes, 1), 1.15rem);
+  column-gap: var(--ym-gap);
+  row-gap: 1px;
+}
+
+.ym-head {
+  grid-template-rows: auto;
+}
+
+.ym-daynum {
+  color: var(--muted);
+  font-size: 0.62rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ym-label {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ym-flag {
+  width: 0.45rem;
+  height: 0.45rem;
+  transform: rotate(45deg);
+  background: #d89b48;
+}
+
+.ym-day {
+  grid-row: 1 / -1;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: transparent;
+}
+
+.ym-day--weekend {
+  background: var(--done);
+}
+
+.ym-day--past {
+  opacity: 0.72;
+}
+
+.ym-day--today {
+  box-shadow: inset 0 0 0 2px var(--current);
+  opacity: 1;
+}
+
+.ym-day--none {
+  border-color: transparent;
+}
+
+.ym-day:hover {
+  border-color: var(--muted);
+}
+
+.ym-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--entry);
+}
+
+.ym-rock {
+  z-index: 2;
+  min-width: 0;
+  margin: 0 1px;
+  padding: 0 0.3rem;
+  border: 1px solid var(--rock-accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--rock-accent) 70%, var(--surface));
+  color: var(--ink);
+  font-size: 0.66rem;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.ym-rock--done {
+  background: var(--rock-accent);
+}
+
+.ym-rock--planned {
+  background: color-mix(in srgb, var(--rock-accent) 45%, var(--surface));
+}
+
+.plan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.plan-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+}
+
+.plan-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.3rem;
+  border-radius: 2px;
+  vertical-align: -0.05rem;
+  background: var(--rock-accent);
+}
+
+.plan-legend li.plan-legend-note::before {
+  display: none;
+}
+
+.anchor-list li.dropped .anchor-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.rock-form {
+  margin-bottom: 1rem;
+}
+
+.plan-day-title {
+  margin-top: 1.5rem;
+  font-size: 1.5rem;
+}
+
+.plan-day-rocks,
+.plan-day-entry {
+  margin-top: calc(var(--s) * 4);
+}
+
+.plan-day-entry .capture {
+  margin-top: 0.5rem;
+}
+
+.plan-day-entry .anchor-form-actions {
+  margin-top: 0.5rem;
+}

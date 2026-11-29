@@ -155,6 +155,13 @@ function mapMarkers(markers: LifeMarker[]): LifeMarkerMap {
   );
 }
 
+// The calendar year a week belongs to: the year of its Thursday (ISO rule).
+function planYear(monday: Date): number {
+  const thu = new Date(monday);
+  thu.setUTCDate(thu.getUTCDate() + 3);
+  return thu.getUTCFullYear();
+}
+
 function formatUTCDate(d: Date | null): string {
   return d ? d.toISOString().slice(0, 10) : "";
 }
@@ -360,6 +367,10 @@ export default function LifeCalendar({
           </>
         )}
         {elapsed} of {total} weeks lived · {pct}% · {markerCount(markers)} markers
+        {" · "}
+        <a className="life-review-link" href={`/plan/${todayISO().slice(0, 4)}`}>
+          {todayISO().slice(0, 4)} plan
+        </a>
         {closedAge !== null && (
           <>
             {" · "}
@@ -373,6 +384,17 @@ export default function LifeCalendar({
         <div className="marker-editor" aria-label="Life marker editor">
           <div className="marker-editor-copy">
             <strong>Week {selectedWeek + 1}</strong> · {formatUTCDate(selectedBin.weekStart)} → {formatUTCDate(selectedBin.weekEnd)}
+            {selectedBin.weekStart && (
+              <>
+                {" · "}
+                <a
+                  className="life-review-link"
+                  href={`/plan/${planYear(selectedBin.weekStart)}`}
+                >
+                  open {planYear(selectedBin.weekStart)}
+                </a>
+              </>
+            )}
             {selectedChapter && (
               <span
                 className="anchor-chip"
