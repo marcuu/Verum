@@ -27,6 +27,7 @@ import {
 import { ROCK_CATEGORIES } from "@/lib/types";
 import type { Aim, Entry, Rock, RockInput } from "@/lib/types";
 import RockForm, { emptyRock, rockToInput } from "@/components/RockForm";
+import PrintPoster from "@/components/PrintPoster";
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const byStart = (a: Rock, b: Rock) =>
@@ -138,6 +139,10 @@ export default function YearPlan() {
         </nav>
       </header>
 
+      <h2 className="poster-title" aria-hidden="true">
+        {year}
+      </h2>
+
       <p className="plan-counter" aria-live="polite">
         {stats.total} weekends · {stats.booked} booked · {stats.left} left ·{" "}
         {stats.passedUnplanned} passed unplanned
@@ -152,6 +157,7 @@ export default function YearPlan() {
           Calibration
         </Link>
       </p>
+      <PrintPoster />
 
       {loaded && view.noMisogi && (
         <p className="plan-flag">
