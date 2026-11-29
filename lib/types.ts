@@ -72,3 +72,16 @@ export type LifeSettings = {
   life_years: number;
   stored: LifeSettingsRow;
 };
+
+// Row of verum_chapters. end_date null = ongoing.
+export type Chapter = {
+  id: number;
+  title: string;
+  start_date: string;
+  end_date: string | null;
+  theme: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type ChapterInput = Pick<Chapter, "title" | "start_date" | "end_date" | "theme">;

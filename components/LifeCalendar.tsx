@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { api, todayISO } from "@/lib/client";
 import { lastClosedAge } from "@/lib/lifeWeeks";
 import { lifeWeekIndex } from "@/lib/lifeCounters";
 import { ANCHOR_KIND_META, MARKER_ACCENTS } from "@/lib/lifePlan";
-import type { Anchor, Entry, LifeMarker } from "@/lib/types";
+import { chapterAccents, chapterForWeek } from "@/lib/chapters";
+import type { Anchor, Chapter, Entry, LifeMarker } from "@/lib/types";
+
+// "lived" is the original view (past weeks shaded, a dot per written week);
+// "coverage" shows the record against the plan: past weeks filled only where
+// something was written, future weeks carrying the chapter bands.
+type GridMode = "lived" | "coverage";
 
 type LifeMarkerMap = Record<string, LifeMarker>;
 
@@ -170,17 +176,57 @@ export default function LifeCalendar({
   dob,
   lifeYears,
   anchors = [],
+  chapters = [],
 }: {
   entries: Entry[];
   dob: string;
   lifeYears: number;
   anchors?: Anchor[];
+  chapters?: Chapter[];
 }) {
   const { rows, elapsed, total } = useMemo(
     () => build(entries, dob, lifeYears),
     [entries, dob, lifeYears]
   );
   const anchorsByWeek = useMemo(() => mapAnchors(anchors, dob), [anchors, dob]);
+  const [mode, setMode] = useState<GridMode>("lived");
+
+  // Chapter per cell, plus the cell each chapter's band starts at (its label).
+  const bands = useMemo(() => {
+    const accents = chapterAccents(chapters);
+    const seen = new Set<number>();
+    const starts = new Map<number, { chapter: Chapter; x: number }[]>();
+    const cells = rows.map(({ age, bins }) =>
+      bins.map((b, x) => {
+        const c = b.weekStart
+          ? chapterForWeek(chapters, formatUTCDate(b.weekStart))
+          : null;
+        if (c && !seen.has(c.id)) {
+          seen.add(c.id);
+          starts.set(age, [...(starts.get(age) ?? []), { chapter: c, x }]);
+        }
+        return c;
+      })
+    );
+    return { accents, cells, starts };
+  }, [rows, chapters]);
+
+  // Coverage: of the weeks lived since the first entry, how many were written.
+  const coverage = useMemo(() => {
+    let lived = 0;
+    let written = 0;
+    let started = false;
+    for (const { bins } of rows) {
+      for (const b of bins) {
+        if (!b.hasPast && !b.isCurrent) continue;
+        if (b.hasEntry) started = true;
+        if (!started) continue;
+        lived++;
+        if (b.hasEntry) written++;
+      }
+    }
+    return { lived, written };
+  }, [rows]);
   const [markers, setMarkers] = useState<LifeMarkerMap>({});
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
   const [draftLabel, setDraftLabel] = useState("");
@@ -198,6 +244,9 @@ export default function LifeCalendar({
       : rows
           .flatMap((row) => row.bins)
           .find((bin) => bin.absoluteWeeks.includes(selectedWeek)) ?? null;
+  const selectedChapter = selectedBin?.weekStart
+    ? chapterForWeek(chapters, formatUTCDate(selectedBin.weekStart))
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -292,7 +341,24 @@ export default function LifeCalendar({
       >
         ≈ {remaining.toLocaleString()} weeks left.
       </div>
+      <div className="life-mode" role="group" aria-label="Grid view">
+        {(["lived", "coverage"] as const).map((m) => (
+          <button
+            aria-pressed={mode === m}
+            key={m}
+            onClick={() => setMode(m)}
+            type="button"
+          >
+            {m === "lived" ? "Lived" : "Coverage"}
+          </button>
+        ))}
+      </div>
       <div className="life-stats">
+        {mode === "coverage" && coverage.lived > 0 && (
+          <>
+            {coverage.written} of {coverage.lived} weeks written since your first entry ·{" "}
+          </>
+        )}
         {elapsed} of {total} weeks lived · {pct}% · {markerCount(markers)} markers
         {closedAge !== null && (
           <>
@@ -307,6 +373,14 @@ export default function LifeCalendar({
         <div className="marker-editor" aria-label="Life marker editor">
           <div className="marker-editor-copy">
             <strong>Week {selectedWeek + 1}</strong> · {formatUTCDate(selectedBin.weekStart)} → {formatUTCDate(selectedBin.weekEnd)}
+            {selectedChapter && (
+              <span
+                className="anchor-chip"
+                style={{ "--anchor-accent": bands.accents.get(selectedChapter.id) } as CSSProperties}
+              >
+                Chapter: {selectedChapter.title}
+              </span>
+            )}
             {selectedBin.absoluteWeeks
               .flatMap((w) => anchorsByWeek.get(w) ?? [])
               .map((a) => (
@@ -357,9 +431,25 @@ export default function LifeCalendar({
           {markerError && <div className="marker-error">{markerError}</div>}
         </div>
       )}
-      <div>
+      <div className={mode === "coverage" ? "life-grid life-grid--coverage" : "life-grid"}>
         {rows.map(({ age, bins }) => (
-          <div className="year-line" key={age}>
+          <Fragment key={age}>
+          {(bands.starts.get(age) ?? []).map(({ chapter, x }) => (
+            <div
+              className={"chapter-label" + (x >= 26 ? " chapter-label--end" : "")}
+              key={chapter.id}
+              style={
+                {
+                  "--chapter-accent": bands.accents.get(chapter.id),
+                  "--chapter-x": x,
+                } as CSSProperties
+              }
+              title={chapter.theme ?? undefined}
+            >
+              {chapter.title}
+            </div>
+          ))}
+          <div className="year-line">
             <div className={"year-label" + (age % 10 === 0 ? " bold" : "")}>
               {age % 10 === 0 ? `Age ${age}` : ""}
             </div>
@@ -370,12 +460,16 @@ export default function LifeCalendar({
                 (week) => anchorsByWeek.get(week) ?? []
               );
               const anchor = cellAnchors[0] ?? null;
+              const chapter = bands.cells[age]?.[x] ?? null;
+              const lived = b.hasPast || b.isCurrent;
               const cls = [
                 "cell",
                 b.hasPast ? "done" : "",
                 b.isCurrent ? "current" : "",
                 marker ? "marker" : "",
                 anchor ? "anchor" : "",
+                chapter ? "chapter" : "",
+                mode === "coverage" && lived ? (b.hasEntry ? "written" : "unwritten") : "",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -386,14 +480,17 @@ export default function LifeCalendar({
               const anchorTitle = cellAnchors.length
                 ? ` · ${cellAnchors.map((a) => a.title).join(", ")}`
                 : "";
+              const chapterTitle = chapter ? ` · ${chapter.title}` : "";
               const title =
                 (marker ? `${dateTitle} · Marker: ${marker.label}` : dateTitle) +
+                chapterTitle +
                 anchorTitle;
               const cellStyle = {
                 ...(marker ? { "--marker-accent": marker.accent } : {}),
                 ...(anchor
                   ? { "--anchor-accent": ANCHOR_KIND_META[anchor.kind].accent }
                   : {}),
+                ...(chapter ? { "--chapter-accent": bands.accents.get(chapter.id) } : {}),
               } as CSSProperties;
               return (
                 <button
@@ -404,7 +501,7 @@ export default function LifeCalendar({
                   className={cls}
                   key={x}
                   onClick={() => setSelectedWeek(markerWeek ?? b.absoluteWeeks[0] ?? null)}
-                  style={marker || anchor ? cellStyle : undefined}
+                  style={marker || anchor || chapter ? cellStyle : undefined}
                   title={title}
                   type="button"
                 >
@@ -413,6 +510,7 @@ export default function LifeCalendar({
               );
             })}
           </div>
+          </Fragment>
         ))}
       </div>
     </section>
