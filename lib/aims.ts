@@ -1,6 +1,7 @@
 // Aims: life goals, optionally inside a chapter. Validation and helpers.
 
 import { ROCK_CATEGORIES, AIM_STATUSES } from "@/lib/types";
+import { parseForecast } from "@/lib/forecast";
 import type { Aim, AimInput } from "@/lib/types";
 
 export const MAX_AIM_TITLE = 80;
@@ -48,6 +49,11 @@ export function parseAimInput(
         return { ok: false, error: "target_year must be a year 1900–2200" };
       out.target_year = y;
     }
+  }
+  if ("forecast_p" in b) {
+    const f = parseForecast(b.forecast_p);
+    if (!f.ok) return { ok: false, error: "forecast_p must be a probability 0–1 or null" };
+    out.forecast_p = f.value;
   }
   if ("status" in b) {
     if (!oneOf(AIM_STATUSES, b.status)) return { ok: false, error: "unknown status" };

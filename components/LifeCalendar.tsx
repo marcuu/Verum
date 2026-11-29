@@ -371,6 +371,10 @@ export default function LifeCalendar({
         <a className="life-review-link" href={`/plan/${todayISO().slice(0, 4)}`}>
           {todayISO().slice(0, 4)} plan
         </a>
+        {" · "}
+        <a className="life-review-link" href="/calibration">
+          calibration
+        </a>
         {closedAge !== null && (
           <>
             {" · "}

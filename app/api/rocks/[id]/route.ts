@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { utcTs } from "@/lib/dates";
 import { T_AIMS, T_ENTRIES, T_ROCKS } from "@/lib/constants";
 import { normaliseAim } from "@/lib/aims";
+import { forecastLocked, resolutionPatch } from "@/lib/forecast";
 import { badReference, isForeignKeyViolation, serverError } from "@/lib/apiError";
 import { normaliseRock, parseRockInput } from "@/lib/rocks";
 import type { Rock } from "@/lib/types";
@@ -71,7 +72,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const db = getSupabaseAdmin();
   const { data: current, error: readError } = await db
     .from(T_ROCKS)
-    .select("start_date, end_date")
+    .select("start_date, end_date, status, forecast_p")
     .eq("id", id)
     .maybeSingle();
   if (readError) return serverError("rocks.read", readError);
@@ -86,9 +87,22 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     );
   }
 
+  const stored = current as Pick<Rock, "status" | "forecast_p">;
+  if (forecastLocked(stored, parsed.value)) {
+    return NextResponse.json(
+      { error: "a forecast can't change once the rock has resolved" },
+      { status: 409 }
+    );
+  }
+
+  const now = utcTs();
   const { data, error } = await db
     .from(T_ROCKS)
-    .update({ ...parsed.value, updated_at: utcTs() })
+    .update({
+      ...parsed.value,
+      ...resolutionPatch(stored.status, parsed.value.status, now),
+      updated_at: now,
+    })
     .eq("id", id)
     .select("*")
     .maybeSingle();

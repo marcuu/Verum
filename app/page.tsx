@@ -12,6 +12,7 @@ import {
 import { CAPTURE_PROMPT } from "@/lib/constants";
 import { computeStreak } from "@/lib/streak";
 import { birthdayWindow } from "@/lib/lifeWeeks";
+import { reviewYearFor } from "@/lib/review";
 import { excerpt } from "@/lib/text";
 import type { StreakInfo } from "@/lib/streak";
 import type { Entry, Quote } from "@/lib/types";
@@ -761,6 +762,13 @@ export default function Home() {
           today={todayISO()}
           todayEntry={entries.find((e) => e.day === todayISO()) ?? null}
         />
+
+        {/* ── Annual review: December (and early January) ── */}
+        {reviewYearFor(todayISO()) !== null && (
+          <Link className="catchup-line birthday-line" href={`/review/${reviewYearFor(todayISO())}`}>
+            The year&rsquo;s nearly done — review {reviewYearFor(todayISO())} and book next year&rsquo;s rocks
+          </Link>
+        )}
 
         {/* ── Birthday moment: the year that just closed, offered quietly ── */}
         {birthday.active && birthday.closedAge !== null && (

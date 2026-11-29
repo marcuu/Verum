@@ -4,6 +4,8 @@ import { requireAuth } from "@/lib/auth";
 import { T_AIMS } from "@/lib/constants";
 import { badReference, isForeignKeyViolation, serverError } from "@/lib/apiError";
 import { normaliseAim, parseAimInput } from "@/lib/aims";
+import { resolutionPatch } from "@/lib/forecast";
+import { utcTs } from "@/lib/dates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +37,7 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await getSupabaseAdmin()
     .from(T_AIMS)
-    .insert(parsed.value)
+    .insert({ ...parsed.value, ...resolutionPatch("open", parsed.value.status, utcTs()) })
     .select("*")
     .single();
 

@@ -268,3 +268,34 @@ describe("phase 4 routes", () => {
     expect((await getAim(req("/api/aims/5", "GET"), ctx("5"))).status).toBe(404);
   });
 });
+
+describe("phase 5: forecasts", () => {
+  beforeEach(login);
+
+  it("refuses to change a forecast once the rock has resolved", async () => {
+    rowResult = { data: { start_date: "2026-05-01", end_date: "2026-05-02", status: "done", forecast_p: "0.700" }, error: null };
+    const res = await patchRock(req("/api/rocks/1", "PATCH", { forecast_p: 0.4 }), ctx("1"));
+    expect(res.status).toBe(409);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("stamps resolved_at when a rock resolves and clears it when reopened", async () => {
+    rowResult = { data: { id: 1, start_date: "2026-05-01", end_date: "2026-05-02", status: "planned", forecast_p: null }, error: null };
+    expect((await patchRock(req("/api/rocks/1", "PATCH", { status: "done" }), ctx("1"))).status).toBe(200);
+    expect((writes[0].row as Record<string, unknown>).resolved_at).toEqual(expect.any(String));
+
+    writes.length = 0;
+    rowResult = { data: { id: 1, start_date: "2026-05-01", end_date: "2026-05-02", status: "done", forecast_p: null }, error: null };
+    expect((await patchRock(req("/api/rocks/1", "PATCH", { status: "planned" }), ctx("1"))).status).toBe(200);
+    expect((writes[0].row as Record<string, unknown>).resolved_at).toBeNull();
+  });
+
+  it("validates forecasts and locks resolved aims too", async () => {
+    expect((await createRock(req("/api/rocks", "POST", { title: "x", start_date: "2027-01-01", end_date: "2027-01-01", forecast_p: 2 }))).status).toBe(400);
+    rowResult = { data: { status: "dropped", forecast_p: 0.5 }, error: null };
+    expect((await patchAim(req("/api/aims/1", "PATCH", { forecast_p: 0.9 }), ctx("1"))).status).toBe(409);
+    rowResult = { data: { id: 1, status: "open", forecast_p: 0.5 }, error: null };
+    expect((await patchAim(req("/api/aims/1", "PATCH", { forecast_p: 0.9, status: "done" }), ctx("1"))).status).toBe(200);
+    expect(writes.at(-1)!.row).toMatchObject({ forecast_p: 0.9, status: "done", resolved_at: expect.any(String) });
+  });
+});

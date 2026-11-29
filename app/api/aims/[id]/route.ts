@@ -6,6 +6,8 @@ import { T_AIMS, T_CHAPTERS, T_ROCKS } from "@/lib/constants";
 import { badReference, isForeignKeyViolation, serverError } from "@/lib/apiError";
 import { normaliseAim, parseAimInput } from "@/lib/aims";
 import { normaliseRock } from "@/lib/rocks";
+import { forecastLocked, resolutionPatch } from "@/lib/forecast";
+import type { Aim } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,9 +67,31 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const { data, error } = await getSupabaseAdmin()
+  const db = getSupabaseAdmin();
+  const { data: current, error: readError } = await db
     .from(T_AIMS)
-    .update({ ...parsed.value, updated_at: utcTs() })
+    .select("status, forecast_p")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) return serverError("aims.read", readError);
+  if (!current) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  const stored = current as Pick<Aim, "status" | "forecast_p">;
+  if (forecastLocked(stored, parsed.value)) {
+    return NextResponse.json(
+      { error: "a forecast can't change once the aim has resolved" },
+      { status: 409 }
+    );
+  }
+
+  const now = utcTs();
+  const { data, error } = await db
+    .from(T_AIMS)
+    .update({
+      ...parsed.value,
+      ...resolutionPatch(stored.status, parsed.value.status, now),
+      updated_at: now,
+    })
     .eq("id", id)
     .select("*")
     .maybeSingle();
