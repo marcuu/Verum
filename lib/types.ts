@@ -32,3 +32,43 @@ export type LifeMarker = {
   created_at?: string;
   updated_at?: string;
 };
+
+// ---- Life Plan ----
+
+export const ANCHOR_KINDS = [
+  "birthday",
+  "child_birth",
+  "child_milestone",
+  "fire",
+  "pension",
+  "other",
+] as const;
+
+export type AnchorKind = (typeof ANCHOR_KINDS)[number];
+
+// Row of verum_anchors. `date` is a Postgres date, serialised YYYY-MM-DD.
+export type Anchor = {
+  id: number;
+  title: string;
+  date: string;
+  kind: AnchorKind;
+  person: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type AnchorInput = Pick<Anchor, "title" | "date" | "kind" | "person">;
+
+// Row of verum_life_settings (singleton). Nulls mean "not set in the UI".
+export type LifeSettingsRow = {
+  dob: string | null;
+  life_years: number | null;
+  updated_at?: string;
+};
+
+// What the client works with: stored values resolved against env fallbacks.
+export type LifeSettings = {
+  dob: string;
+  life_years: number;
+  stored: LifeSettingsRow;
+};

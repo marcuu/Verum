@@ -18,7 +18,8 @@ import type { Entry, Quote } from "@/lib/types";
 import QuoteBox from "@/components/QuoteBox";
 import EntryRow from "@/components/EntryRow";
 import PastEntries from "@/components/PastEntries";
-import LifeCalendar from "@/components/LifeCalendar";
+import LifePlan from "@/components/LifePlan";
+import { useLifeSettings } from "@/lib/useLifeSettings";
 import StreakBanner from "@/components/StreakBanner";
 import NotificationSettings from "@/components/NotificationSettings";
 import QuoteComposer from "@/components/QuoteComposer";
@@ -508,10 +509,10 @@ export default function Home() {
   const filtering = !!search.trim();
 
   // For a week after each birthday, Today offers the closed year's review.
-  const birthday = birthdayWindow(
-    process.env.NEXT_PUBLIC_DOB ?? "1993-12-19",
-    todayISO()
-  );
+  const { settings: lifeSettings } = useLifeSettings();
+  const birthday = lifeSettings
+    ? birthdayWindow(lifeSettings.dob, todayISO())
+    : { active: false, closedAge: null };
 
   // The greeting: before asking for anything, the record gives one line back —
   // yesterday's last moment, or the most recent entry for longer gaps.
@@ -858,7 +859,7 @@ export default function Home() {
 
       {/* ===== ZONE 3 — LIFE ===== */}
       <div hidden={tab !== "life"} aria-label="Life">
-        <LifeCalendar entries={entries} />
+        <LifePlan entries={entries} />
       </div>
 
       <BottomNav tab={tab} onSelect={setTab} />

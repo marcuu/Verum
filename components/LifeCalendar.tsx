@@ -4,20 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { api, todayISO } from "@/lib/client";
 import { lastClosedAge } from "@/lib/lifeWeeks";
-import type { Entry, LifeMarker } from "@/lib/types";
-
-// Hardcoded life settings (overridable via NEXT_PUBLIC_* env).
-const DOB_FIXED = process.env.NEXT_PUBLIC_DOB ?? "1993-12-19";
-const EXP_FIXED = parseInt(process.env.NEXT_PUBLIC_LIFE_YEARS ?? "108", 10);
+import { lifeWeekIndex } from "@/lib/lifeCounters";
+import { ANCHOR_KIND_META, MARKER_ACCENTS } from "@/lib/lifePlan";
+import type { Anchor, Entry, LifeMarker } from "@/lib/types";
 
 type LifeMarkerMap = Record<string, LifeMarker>;
-
-const MARKER_ACCENTS = [
-  { name: "amber", value: "#d89b48" },
-  { name: "rose", value: "#c96a74" },
-  { name: "sage", value: "#87a96b" },
-  { name: "blue", value: "#6f9ecf" },
-] as const;
 
 // ---- UTC date helpers ----
 function parseISODateUTC(s: string): Date {
@@ -62,10 +53,13 @@ type Row = { age: number; bins: Bin[] };
  * - Merge collisions in a cell; mark "double" when multiple weeks share a cell.
  * - Past/current/entry flags are ORed across merged weeks.
  */
-function build(entries: Entry[]): { rows: Row[]; elapsed: number; total: number } {
-  const dobDate = parseISODateUTC(DOB_FIXED);
+function build(
+  entries: Entry[],
+  dob: string,
+  years: number
+): { rows: Row[]; elapsed: number; total: number } {
+  const dobDate = parseISODateUTC(dob);
   const dobMonday = mondayOfUTC(dobDate);
-  const years = EXP_FIXED;
 
   const entryWeeks = new Set<number>();
   for (const e of entries) {
@@ -159,8 +153,34 @@ function formatUTCDate(d: Date | null): string {
   return d ? d.toISOString().slice(0, 10) : "";
 }
 
-export default function LifeCalendar({ entries }: { entries: Entry[] }) {
-  const { rows, elapsed, total } = useMemo(() => build(entries), [entries]);
+// Anchors keyed by the absolute life-week they fall in. Anchors before
+// birth or beyond the horizon simply have no cell.
+function mapAnchors(anchors: Anchor[], dob: string): Map<number, Anchor[]> {
+  const byWeek = new Map<number, Anchor[]>();
+  for (const a of anchors) {
+    const idx = lifeWeekIndex(a.date, dob);
+    if (idx === null) continue;
+    byWeek.set(idx, [...(byWeek.get(idx) ?? []), a]);
+  }
+  return byWeek;
+}
+
+export default function LifeCalendar({
+  entries,
+  dob,
+  lifeYears,
+  anchors = [],
+}: {
+  entries: Entry[];
+  dob: string;
+  lifeYears: number;
+  anchors?: Anchor[];
+}) {
+  const { rows, elapsed, total } = useMemo(
+    () => build(entries, dob, lifeYears),
+    [entries, dob, lifeYears]
+  );
+  const anchorsByWeek = useMemo(() => mapAnchors(anchors, dob), [anchors, dob]);
   const [markers, setMarkers] = useState<LifeMarkerMap>({});
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
   const [draftLabel, setDraftLabel] = useState("");
@@ -169,7 +189,7 @@ export default function LifeCalendar({ entries }: { entries: Entry[] }) {
   const pct = total ? ((elapsed / total) * 100).toFixed(1) : "0.0";
   const remaining = Math.max(0, total - elapsed);
   const yearsLeft = Math.round(remaining / 52);
-  const closedAge = lastClosedAge(DOB_FIXED, todayISO());
+  const closedAge = lastClosedAge(dob, todayISO());
   const selectedMarker =
     selectedWeek === null ? null : markers[String(selectedWeek)] ?? null;
   const selectedBin =
@@ -287,6 +307,17 @@ export default function LifeCalendar({ entries }: { entries: Entry[] }) {
         <div className="marker-editor" aria-label="Life marker editor">
           <div className="marker-editor-copy">
             <strong>Week {selectedWeek + 1}</strong> · {formatUTCDate(selectedBin.weekStart)} → {formatUTCDate(selectedBin.weekEnd)}
+            {selectedBin.absoluteWeeks
+              .flatMap((w) => anchorsByWeek.get(w) ?? [])
+              .map((a) => (
+                <span
+                  className="anchor-chip"
+                  key={a.id}
+                  style={{ "--anchor-accent": ANCHOR_KIND_META[a.kind].accent } as CSSProperties}
+                >
+                  {a.title} · {a.date}
+                </span>
+              ))}
           </div>
           <input
             type="text"
@@ -335,11 +366,16 @@ export default function LifeCalendar({ entries }: { entries: Entry[] }) {
             {bins.map((b, x) => {
               const markerWeek = b.absoluteWeeks.find((week) => markers[String(week)]);
               const marker = markerWeek === undefined ? null : markers[String(markerWeek)];
+              const cellAnchors = b.absoluteWeeks.flatMap(
+                (week) => anchorsByWeek.get(week) ?? []
+              );
+              const anchor = cellAnchors[0] ?? null;
               const cls = [
                 "cell",
                 b.hasPast ? "done" : "",
                 b.isCurrent ? "current" : "",
                 marker ? "marker" : "",
+                anchor ? "anchor" : "",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -347,14 +383,28 @@ export default function LifeCalendar({ entries }: { entries: Entry[] }) {
                 b.weekStart && b.weekEnd
                   ? `${formatUTCDate(b.weekStart)} → ${formatUTCDate(b.weekEnd)} (Age ${age})`
                   : `Age ${age}`;
-              const title = marker ? `${dateTitle} · Marker: ${marker.label}` : dateTitle;
+              const anchorTitle = cellAnchors.length
+                ? ` · ${cellAnchors.map((a) => a.title).join(", ")}`
+                : "";
+              const title =
+                (marker ? `${dateTitle} · Marker: ${marker.label}` : dateTitle) +
+                anchorTitle;
+              const cellStyle = {
+                ...(marker ? { "--marker-accent": marker.accent } : {}),
+                ...(anchor
+                  ? { "--anchor-accent": ANCHOR_KIND_META[anchor.kind].accent }
+                  : {}),
+              } as CSSProperties;
               return (
                 <button
-                  aria-label={marker ? `Edit marker: ${marker.label}` : `Add marker for ${dateTitle}`}
+                  aria-label={
+                    (marker ? `Edit marker: ${marker.label}` : `Add marker for ${dateTitle}`) +
+                    anchorTitle
+                  }
                   className={cls}
                   key={x}
                   onClick={() => setSelectedWeek(markerWeek ?? b.absoluteWeeks[0] ?? null)}
-                  style={marker ? ({ "--marker-accent": marker.accent } as CSSProperties) : undefined}
+                  style={marker || anchor ? cellStyle : undefined}
                   title={title}
                   type="button"
                 >

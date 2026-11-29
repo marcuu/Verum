@@ -1,0 +1,134 @@
+// Route-level tests for the Life Plan endpoints: the same auth gate and CSRF
+// check as every other route, plus input validation before any DB write.
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import { createSessionValue, sessionCookieName } from "@/lib/session";
+
+const cookieJar = new Map<string, string>();
+const headerBag = new Map<string, string>();
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      cookieJar.has(name) ? { name, value: cookieJar.get(name)! } : undefined,
+  }),
+  headers: async () => ({
+    get: (name: string) => headerBag.get(name.toLowerCase()) ?? null,
+  }),
+}));
+
+// Chainable Supabase stub recording writes; reads resolve to `rowResult`.
+const writes: Array<{ op: string; row: unknown }> = [];
+let rowResult: { data: unknown; error: unknown } = { data: null, error: null };
+function chain() {
+  const c: Record<string, unknown> = {};
+  for (const m of ["select", "order", "eq", "single", "maybeSingle"]) c[m] = () => c;
+  for (const op of ["insert", "update", "upsert", "delete"]) {
+    c[op] = (row?: unknown) => {
+      writes.push({ op, row });
+      return c;
+    };
+  }
+  c.then = (resolve: (v: unknown) => unknown) => resolve(rowResult);
+  return c;
+}
+vi.mock("@/lib/supabase", () => ({
+  getSupabaseAdmin: () => ({ from: () => chain() }),
+}));
+
+import { GET as listAnchors, POST as createAnchor } from "@/app/api/anchors/route";
+import { PATCH as patchAnchor, DELETE as deleteAnchor } from "@/app/api/anchors/[id]/route";
+import { GET as getSettings, PUT as putSettings } from "@/app/api/life-settings/route";
+
+const req = (url: string, method: string, body?: unknown) =>
+  new NextRequest(`http://localhost:3000${url}`, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+
+async function login() {
+  cookieJar.set(sessionCookieName(), (await createSessionValue())!);
+  headerBag.set("origin", "http://localhost:3000");
+  headerBag.set("host", "localhost:3000");
+}
+
+beforeEach(() => {
+  cookieJar.clear();
+  headerBag.clear();
+  writes.length = 0;
+  rowResult = { data: null, error: null };
+  process.env.SESSION_SECRET = "test-secret-for-route-tests";
+  delete process.env.JOURNAL_PUBLIC_READ;
+  delete process.env.NEXT_PUBLIC_DOB;
+  delete process.env.NEXT_PUBLIC_LIFE_YEARS;
+});
+
+describe("life plan routes: auth", () => {
+  it("401s every endpoint without a session", async () => {
+    expect((await listAnchors()).status).toBe(401);
+    expect((await createAnchor(req("/api/anchors", "POST", {}))).status).toBe(401);
+    expect((await patchAnchor(req("/api/anchors/1", "PATCH", {}), ctx("1"))).status).toBe(401);
+    expect((await deleteAnchor(req("/api/anchors/1", "DELETE"), ctx("1"))).status).toBe(401);
+    expect((await getSettings()).status).toBe(401);
+    expect((await putSettings(req("/api/life-settings", "PUT", {}))).status).toBe(401);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("403s a cross-origin write even with a session", async () => {
+    await login();
+    headerBag.set("origin", "https://evil.example");
+    const res = await createAnchor(
+      req("/api/anchors", "POST", { title: "x", date: "2040-01-01", kind: "fire" })
+    );
+    expect(res.status).toBe(403);
+    expect(writes).toHaveLength(0);
+  });
+});
+
+describe("life plan routes: validation and writes", () => {
+  beforeEach(login);
+
+  it("creates a valid anchor", async () => {
+    rowResult = { data: { id: 1 }, error: null };
+    const res = await createAnchor(
+      req("/api/anchors", "POST", { title: " FIRE ", date: "2040-01-01", kind: "fire" })
+    );
+    expect(res.status).toBe(200);
+    expect(writes[0]).toEqual({
+      op: "insert",
+      row: { title: "FIRE", date: "2040-01-01", kind: "fire", person: null },
+    });
+  });
+
+  it("400s an invalid anchor before touching the DB", async () => {
+    const res = await createAnchor(
+      req("/api/anchors", "POST", { title: "x", date: "2040-13-01", kind: "fire" })
+    );
+    expect(res.status).toBe(400);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("400s a bad id and 404s a missing anchor", async () => {
+    expect((await patchAnchor(req("/api/anchors/x", "PATCH", { title: "y" }), ctx("x"))).status).toBe(400);
+    rowResult = { data: null, error: null };
+    expect((await patchAnchor(req("/api/anchors/9", "PATCH", { title: "y" }), ctx("9"))).status).toBe(404);
+  });
+
+  it("resolves settings with fallbacks and validates PUT", async () => {
+    rowResult = { data: { dob: null, life_years: null }, error: null };
+    const got = await (await getSettings()).json();
+    expect(got.life_years).toBe(108);
+    expect(got.stored).toMatchObject({ dob: null, life_years: null });
+
+    expect((await putSettings(req("/api/life-settings", "PUT", { life_years: 500 }))).status).toBe(400);
+    expect(writes).toHaveLength(0);
+
+    rowResult = { data: { dob: "1990-05-01", life_years: 90 }, error: null };
+    const put = await putSettings(req("/api/life-settings", "PUT", { dob: "1990-05-01", life_years: 90 }));
+    expect(put.status).toBe(200);
+    expect(await put.json()).toMatchObject({ dob: "1990-05-01", life_years: 90 });
+    expect(writes[0].op).toBe("upsert");
+  });
+});

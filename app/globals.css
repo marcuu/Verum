@@ -1929,3 +1929,204 @@ li:focus-within .actions {
 .life-review-link:hover {
   color: var(--ink);
 }
+
+/* ============ LIFE PLAN — anchors + remaining ============
+   Same tokens as the life grid; anchor colours are the marker accents.
+   Anchors are solid accent cells, with a ring so they read at phone size. */
+.cell.anchor {
+  border-color: var(--anchor-accent);
+  background: var(--anchor-accent);
+  box-shadow: 0 0 0 1px var(--anchor-accent);
+  z-index: 1;
+}
+
+/* A pinned marker in the same cell keeps its fill; the anchor shows as a ring. */
+.cell.anchor.marker {
+  background: color-mix(in srgb, var(--marker-accent) 42%, var(--done));
+}
+
+.anchor-chip {
+  display: inline-block;
+  margin: 0.2rem 0 0 0.4rem;
+  padding: 0 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--anchor-accent) 60%, var(--line));
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.72rem;
+}
+
+.remaining,
+.anchors {
+  margin-top: calc(var(--s) * 5);
+}
+
+.remaining h3,
+.anchors h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.remaining-empty {
+  color: var(--muted);
+  font-family: var(--font-serif);
+  font-style: italic;
+  margin: 0;
+}
+
+.remaining-group + .remaining-group {
+  margin-top: 1rem;
+}
+
+.remaining ul,
+.anchor-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+}
+
+.remaining li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.2rem 0;
+}
+
+.remaining-n {
+  min-width: 3.2rem;
+  text-align: right;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.remaining-label {
+  color: var(--ink-2);
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+.remaining-sub {
+  color: var(--muted);
+  font-style: normal;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.anchor-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.anchor-list li.editing {
+  background: color-mix(in srgb, var(--surface) 94%, var(--ink) 6%);
+}
+
+.anchor-swatch {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: var(--anchor-accent);
+}
+
+.anchor-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.anchor-title {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.anchor-meta {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.anchor-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.anchor-actions button,
+.anchor-form-actions button {
+  min-height: 1.9rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.anchor-actions button:not(:disabled):hover,
+.anchor-form-actions button:not(:disabled):hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+
+.anchor-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.anchor-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.anchor-form input,
+.anchor-form select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.anchor-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.anchor-form .marker-error,
+.life-settings-status {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+}
+
+.life-settings-status {
+  color: var(--muted);
+}
+
+.life-settings {
+  margin-top: calc(var(--s) * 4);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.life-settings summary {
+  cursor: pointer;
+}
