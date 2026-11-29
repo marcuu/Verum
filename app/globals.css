@@ -2764,3 +2764,176 @@ li:focus-within .actions {
 .rel-tooltip--left {
   transform: translate(calc(-100% - 12px), -50%);
 }
+
+/* ============ LIFE PLAN — Year poster (print at A1 / A0) ============
+   Applies only when a sheet has been chosen (html[data-paper]), so other
+   pages' print styles are untouched. Every length is a multiple of --u:
+   1mm on A1, √2 mm on A0, so the same composition fills either sheet. */
+.plan-print {
+  display: inline-flex;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+
+.plan-print button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.8rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.plan-print button:hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+
+.poster-title {
+  display: none;
+}
+
+@media print {
+  html[data-paper] {
+    --bg: #fff;
+    --surface: #fff;
+    --ink: #111;
+    --ink-2: #333;
+    --muted: #666;
+    --line: #cfcfcf;
+    --done: #ececf1;
+    --current: #111;
+    --entry: #7c3aed;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html[data-paper] body {
+    background: #fff;
+  }
+
+  /* Only the poster. */
+  html[data-paper] .plan-year .year-head,
+  html[data-paper] .plan-year .plan-links,
+  html[data-paper] .plan-year .plan-print,
+  html[data-paper] .plan-year .anchors,
+  html[data-paper] .plan-year .marker-error,
+  html[data-paper] nav,
+  html[data-paper] .cold-start {
+    display: none !important;
+  }
+
+  html[data-paper] .plan-year {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  html[data-paper] .poster-title {
+    display: block;
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: calc(var(--u) * 26);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+
+  html[data-paper] .plan-counter {
+    margin: calc(var(--u) * 3) 0 0;
+    font-size: calc(var(--u) * 8);
+  }
+
+  html[data-paper] .plan-flag {
+    margin: calc(var(--u) * 1.5) 0 0;
+    font-size: calc(var(--u) * 4.5);
+  }
+
+  html[data-paper] .ym-scroll {
+    overflow: visible;
+    margin-top: calc(var(--u) * 7);
+  }
+
+  /* The grid takes the sheet's remaining height (A1 printable height is
+     570mm; title, counter and legend use ~85u) and month rows share it
+     equally. A month with many stacked rocks grows past its share. */
+  html[data-paper] .ym-grid {
+    --ym-label: calc(var(--u) * 24);
+    --ym-gap: calc(var(--u) * 0.8);
+    min-width: 0;
+    height: calc(var(--u) * 470);
+    gap: calc(var(--u) * 1.6);
+    break-inside: avoid;
+  }
+
+  html[data-paper] .ym-row {
+    flex: 1 1 0;
+    grid-template-rows: minmax(calc(var(--u) * 6), 1fr) repeat(var(--lanes, 1), calc(var(--u) * 10));
+    row-gap: calc(var(--u) * 0.6);
+  }
+
+  html[data-paper] .ym-head {
+    flex: 0 0 auto;
+    grid-template-rows: auto;
+  }
+
+  html[data-paper] .ym-daynum {
+    font-size: calc(var(--u) * 5);
+  }
+
+  html[data-paper] .ym-label {
+    position: static;
+    font-size: calc(var(--u) * 8);
+    gap: calc(var(--u) * 1.5);
+  }
+
+  html[data-paper] .ym-flag {
+    width: calc(var(--u) * 2.4);
+    height: calc(var(--u) * 2.4);
+  }
+
+  html[data-paper] .ym-day {
+    border-width: calc(var(--u) * 0.25);
+    border-radius: calc(var(--u) * 0.8);
+  }
+
+  html[data-paper] .ym-day--past {
+    opacity: 1;
+  }
+
+  html[data-paper] .ym-day--today {
+    box-shadow: inset 0 0 0 calc(var(--u) * 0.6) var(--current);
+  }
+
+  html[data-paper] .ym-dot {
+    top: calc(var(--u) * 1.2);
+    right: calc(var(--u) * 1.2);
+    width: calc(var(--u) * 1.6);
+    height: calc(var(--u) * 1.6);
+  }
+
+  html[data-paper] .ym-rock {
+    margin: 0 calc(var(--u) * 0.4);
+    padding: 0 calc(var(--u) * 1.5);
+    border-width: calc(var(--u) * 0.3);
+    border-radius: calc(var(--u) * 1.2);
+    font-size: calc(var(--u) * 5);
+  }
+
+  html[data-paper] .plan-legend {
+    margin-top: calc(var(--u) * 6);
+    gap: calc(var(--u) * 2) calc(var(--u) * 6);
+    font-size: calc(var(--u) * 4.5);
+  }
+
+  html[data-paper] .plan-legend li::before {
+    width: calc(var(--u) * 4);
+    height: calc(var(--u) * 4);
+    margin-right: calc(var(--u) * 1.5);
+  }
+}
