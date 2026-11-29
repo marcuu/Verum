@@ -17,10 +17,8 @@ import {
   mondayOfUTC,
   parseISODateUTC,
 } from "@/lib/lifeWeeks";
+import { useLifeSettings } from "@/lib/useLifeSettings";
 import type { Entry, LifeMarker } from "@/lib/types";
-
-const DOB = process.env.NEXT_PUBLIC_DOB ?? "1993-12-19";
-const LIFE_YEARS = parseInt(process.env.NEXT_PUBLIC_LIFE_YEARS ?? "108", 10);
 
 function longDate(day: string): string {
   const d = parseISODateUTC(day);
@@ -48,7 +46,11 @@ function shortDate(day: string): string {
 export default function YearReview() {
   const params = useParams<{ age: string }>();
   const age = Number(params.age);
-  const validAge = Number.isInteger(age) && age >= 0 && age < LIFE_YEARS;
+  const { settings } = useLifeSettings();
+  const DOB = settings?.dob ?? null;
+  const LIFE_YEARS = settings?.life_years ?? 0;
+  const validAge =
+    settings === null || (Number.isInteger(age) && age >= 0 && age < LIFE_YEARS);
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [markers, setMarkers] = useState<LifeMarker[]>([]);
@@ -77,7 +79,7 @@ export default function YearReview() {
   }, [validAge]);
 
   const view = useMemo(() => {
-    if (!validAge) return null;
+    if (!validAge || DOB === null) return null;
     const { start, end } = ageYearRange(DOB, age);
     const weeks = ageYearWeeks(DOB, age);
 
@@ -119,7 +121,7 @@ export default function YearReview() {
       currentIdx,
       weeksLived,
     };
-  }, [validAge, age, entries, markers]);
+  }, [validAge, DOB, age, entries, markers]);
 
   if (!validAge) {
     return (
