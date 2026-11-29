@@ -12,7 +12,10 @@ import type { Anchor, Chapter, Entry, LifeMarker } from "@/lib/types";
 // "lived" is the original view (past weeks shaded, a dot per written week);
 // "coverage" shows the record against the plan: past weeks filled only where
 // something was written, future weeks carrying the chapter bands.
-type GridMode = "lived" | "coverage";
+export type GridMode = "lived" | "coverage";
+
+export type GridLayers = { chapters: boolean; anchors: boolean; markers: boolean };
+const ALL_LAYERS: GridLayers = { chapters: true, anchors: true, markers: true };
 
 type LifeMarkerMap = Record<string, LifeMarker>;
 
@@ -184,19 +187,35 @@ export default function LifeCalendar({
   lifeYears,
   anchors = [],
   chapters = [],
+  layers = ALL_LAYERS,
+  mode: modeProp,
+  showControls = true,
+  onPlanAt,
+  onEditPlan,
 }: {
   entries: Entry[];
   dob: string;
   lifeYears: number;
   anchors?: Anchor[];
   chapters?: Chapter[];
+  // Which overlays to draw (the Map layout toggles these).
+  layers?: GridLayers;
+  // Controlled grid mode; when given, the built-in Lived/Coverage toggle hides.
+  mode?: GridMode;
+  // Show the remaining-weeks line, mode toggle and stats links.
+  showControls?: boolean;
+  // Plan from a tapped week: open an editor prefilled with that week.
+  onPlanAt?: (dateISO: string, type: "anchor" | "chapter") => void;
+  // Edit an anchor or chapter shown in the tapped week's card.
+  onEditPlan?: (type: "anchor" | "chapter", id: number) => void;
 }) {
   const { rows, elapsed, total } = useMemo(
     () => build(entries, dob, lifeYears),
     [entries, dob, lifeYears]
   );
   const anchorsByWeek = useMemo(() => mapAnchors(anchors, dob), [anchors, dob]);
-  const [mode, setMode] = useState<GridMode>("lived");
+  const [ownMode, setMode] = useState<GridMode>("lived");
+  const mode = modeProp ?? ownMode;
 
   // Chapter per cell, plus the cell each chapter's band starts at (its label).
   const bands = useMemo(() => {
@@ -342,12 +361,14 @@ export default function LifeCalendar({
           margin: 0 0 0.4rem;
         }
       `}</style>
+      {showControls && (<>
       <div
         className="life-remaining"
         title={`${remaining.toLocaleString()} weeks · ≈ ${yearsLeft} years remaining`}
       >
         ≈ {remaining.toLocaleString()} weeks left.
       </div>
+      {modeProp === undefined && (
       <div className="life-mode" role="group" aria-label="Grid view">
         {(["lived", "coverage"] as const).map((m) => (
           <button
@@ -360,6 +381,7 @@ export default function LifeCalendar({
           </button>
         ))}
       </div>
+      )}
       <div className="life-stats">
         {mode === "coverage" && coverage.lived > 0 && (
           <>
@@ -384,6 +406,7 @@ export default function LifeCalendar({
           </>
         )}
       </div>
+      </>)}
       {selectedWeek !== null && selectedBin && (
         <div className="marker-editor" aria-label="Life marker editor">
           <div className="marker-editor-copy">
@@ -399,26 +422,42 @@ export default function LifeCalendar({
                 </a>
               </>
             )}
-            {selectedChapter && (
-              <span
+            {selectedChapter && layers.chapters && (
+              <button
+                type="button"
                 className="anchor-chip"
+                disabled={!onEditPlan}
+                onClick={() => onEditPlan?.("chapter", selectedChapter.id)}
                 style={{ "--anchor-accent": bands.accents.get(selectedChapter.id) } as CSSProperties}
               >
                 Chapter: {selectedChapter.title}
-              </span>
+              </button>
             )}
-            {selectedBin.absoluteWeeks
+            {layers.anchors && selectedBin.absoluteWeeks
               .flatMap((w) => anchorsByWeek.get(w) ?? [])
               .map((a) => (
-                <span
+                <button
+                  type="button"
                   className="anchor-chip"
                   key={a.id}
+                  disabled={!onEditPlan}
+                  onClick={() => onEditPlan?.("anchor", a.id)}
                   style={{ "--anchor-accent": ANCHOR_KIND_META[a.kind].accent } as CSSProperties}
                 >
                   {a.title} · {a.date}
-                </span>
+                </button>
               ))}
           </div>
+          {onPlanAt && selectedBin.weekStart && (
+            <div className="week-plan-actions">
+              <button type="button" onClick={() => onPlanAt(formatUTCDate(selectedBin.weekStart), "anchor")}>
+                + Anchor here
+              </button>
+              <button type="button" onClick={() => onPlanAt(formatUTCDate(selectedBin.weekStart), "chapter")}>
+                + Chapter starts here
+              </button>
+            </div>
+          )}
           <input
             type="text"
             maxLength={40}
@@ -460,7 +499,7 @@ export default function LifeCalendar({
       <div className={mode === "coverage" ? "life-grid life-grid--coverage" : "life-grid"}>
         {rows.map(({ age, bins }) => (
           <Fragment key={age}>
-          {(bands.starts.get(age) ?? []).map(({ chapter, x }) => (
+          {(layers.chapters ? bands.starts.get(age) ?? [] : []).map(({ chapter, x }) => (
             <div
               className={"chapter-label" + (x >= 26 ? " chapter-label--end" : "")}
               key={chapter.id}
@@ -481,12 +520,13 @@ export default function LifeCalendar({
             </div>
             {bins.map((b, x) => {
               const markerWeek = b.absoluteWeeks.find((week) => markers[String(week)]);
-              const marker = markerWeek === undefined ? null : markers[String(markerWeek)];
+              const marker =
+                markerWeek === undefined || !layers.markers ? null : markers[String(markerWeek)];
               const cellAnchors = b.absoluteWeeks.flatMap(
                 (week) => anchorsByWeek.get(week) ?? []
               );
-              const anchor = cellAnchors[0] ?? null;
-              const chapter = bands.cells[age]?.[x] ?? null;
+              const anchor = layers.anchors ? cellAnchors[0] ?? null : null;
+              const chapter = layers.chapters ? bands.cells[age]?.[x] ?? null : null;
               const lived = b.hasPast || b.isCurrent;
               const cls = [
                 "cell",
@@ -503,7 +543,7 @@ export default function LifeCalendar({
                 b.weekStart && b.weekEnd
                   ? `${formatUTCDate(b.weekStart)} → ${formatUTCDate(b.weekEnd)} (Age ${age})`
                   : `Age ${age}`;
-              const anchorTitle = cellAnchors.length
+              const anchorTitle = layers.anchors && cellAnchors.length
                 ? ` · ${cellAnchors.map((a) => a.title).join(", ")}`
                 : "";
               const chapterTitle = chapter ? ` · ${chapter.title}` : "";
