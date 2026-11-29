@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { MAX_ROCK_TITLE, ROCK_CATEGORY_META, ROCK_STATUS_LABEL, ROCK_TIER_META } from "@/lib/rocks";
 import { ROCK_CATEGORIES, ROCK_STATUSES, ROCK_TIERS } from "@/lib/types";
-import type { Rock, RockCategory, RockInput, RockStatus, RockTier } from "@/lib/types";
+import type { Aim, Rock, RockCategory, RockInput, RockStatus, RockTier } from "@/lib/types";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,6 +15,7 @@ export function emptyRock(defaultDate = ""): RockInput {
     category: "adventure",
     tier: "monthly",
     status: "planned",
+    aim_id: null,
   };
 }
 
@@ -26,11 +27,13 @@ export function rockToInput(r: Rock): RockInput {
     category: r.category,
     tier: r.tier,
     status: r.status,
+    aim_id: r.aim_id,
   };
 }
 
 type Props = {
   initial: RockInput;
+  aims?: Aim[];
   editing: boolean;
   onSubmit: (input: RockInput) => Promise<void>;
   onCancel?: () => void;
@@ -38,7 +41,7 @@ type Props = {
 };
 
 // Add or edit one rock. Keyed by the caller so switching rocks resets it.
-export default function RockForm({ initial, editing, onSubmit, onCancel, onDelete }: Props) {
+export default function RockForm({ initial, aims = [], editing, onSubmit, onCancel, onDelete }: Props) {
   const [draft, setDraft] = useState<RockInput>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -138,6 +141,26 @@ export default function RockForm({ initial, editing, onSubmit, onCancel, onDelet
           ))}
         </select>
       </label>
+      {aims.length > 0 && (
+        <label>
+          <span>Serves aim</span>
+          <select
+            value={draft.aim_id ?? ""}
+            onChange={(e) =>
+              setDraft({ ...draft, aim_id: e.target.value ? Number(e.target.value) : null })
+            }
+          >
+            <option value="">—</option>
+            {aims
+              .filter((a) => a.status === "open" || a.id === draft.aim_id)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       {editing && (
         <label>
           <span>Status</span>

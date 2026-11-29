@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, todayISO } from "@/lib/client";
 import { buildRemaining } from "@/lib/lifeCounters";
 import { useLifeSettings } from "@/lib/useLifeSettings";
-import type { Anchor, AnchorInput, Chapter, ChapterInput, Entry } from "@/lib/types";
+import type { Aim, AimInput, Anchor, AnchorInput, Chapter, ChapterInput, Entry } from "@/lib/types";
 import LifeCalendar from "@/components/LifeCalendar";
 import RemainingPanel from "@/components/RemainingPanel";
 import AnchorsPanel from "@/components/AnchorsPanel";
 import LifeSettingsForm from "@/components/LifeSettingsForm";
 import ChaptersPanel from "@/components/ChaptersPanel";
+import AimsPanel from "@/components/AimsPanel";
 
 const byStart = (a: Chapter, b: Chapter) =>
   a.start_date < b.start_date ? -1 : a.start_date > b.start_date ? 1 : a.id - b.id;
@@ -21,15 +22,17 @@ export default function LifePlan({ entries }: { entries: Entry[] }) {
   const { settings, save } = useLifeSettings();
   const [anchors, setAnchors] = useState<Anchor[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [aims, setAims] = useState<Aim[]>([]);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api<Anchor[]>("/anchors"), api<Chapter[]>("/chapters")])
-      .then(([a, c]) => {
+    Promise.all([api<Anchor[]>("/anchors"), api<Chapter[]>("/chapters"), api<Aim[]>("/aims")])
+      .then(([a, c, m]) => {
         if (cancelled) return;
         setAnchors(a);
         setChapters(c);
+        setAims(m);
       })
       .catch(() => {
         if (!cancelled) setLoadError(true);
@@ -83,6 +86,14 @@ export default function LifePlan({ entries }: { entries: Entry[] }) {
     setChapters((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
+  const onCreateAim = useCallback(async (input: AimInput) => {
+    const { aim } = await api<{ aim: Aim }>("/aims", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    setAims((prev) => [...prev, aim]);
+  }, []);
+
   if (!settings) return null;
 
   return (
@@ -96,6 +107,7 @@ export default function LifePlan({ entries }: { entries: Entry[] }) {
         anchors={anchors}
         chapters={chapters}
       />
+      <AimsPanel aims={aims} chapters={chapters} onCreate={onCreateAim} />
       <ChaptersPanel
         chapters={chapters}
         onCreate={onCreateChapter}

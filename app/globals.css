@@ -2456,3 +2456,81 @@ li:focus-within .actions {
 .plan-day-entry .anchor-form-actions {
   margin-top: 0.5rem;
 }
+
+/* ============ LIFE PLAN — links, prompts, adventure streak ============ */
+.plan-link {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+.plan-link:hover {
+  border-bottom-color: var(--ink);
+}
+
+.rock-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.rock-link select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.rock-prompt {
+  margin-top: calc(var(--s) * 3);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--anchor-accent);
+  border-radius: var(--r);
+}
+
+.rock-prompt-lead {
+  margin: 0 0 0.5rem;
+  color: var(--ink-2);
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+.rock-prompt .anchor-form-actions,
+.rock-note .anchor-form-actions {
+  margin-top: 0.5rem;
+  align-items: center;
+}
+
+.rock-note {
+  margin-top: calc(var(--s) * 4);
+}
+
+.rock-note textarea,
+.rock-prompt textarea {
+  min-height: 4.5rem;
+}
+
+.rock-title {
+  border-left: 4px solid var(--anchor-accent);
+  padding-left: 0.6rem;
+}
+
+.rock-actions {
+  margin-top: 0.75rem;
+}
+
+.adventure-streak {
+  margin-top: 0.5rem;
+}
+
+.anchor-main .plan-link {
+  align-self: flex-start;
+}

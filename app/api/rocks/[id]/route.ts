@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireAuth } from "@/lib/auth";
 import { utcTs } from "@/lib/dates";
-import { T_ROCKS } from "@/lib/constants";
-import { serverError } from "@/lib/apiError";
+import { T_AIMS, T_ENTRIES, T_ROCKS } from "@/lib/constants";
+import { normaliseAim } from "@/lib/aims";
+import { badReference, isForeignKeyViolation, serverError } from "@/lib/apiError";
 import { normaliseRock, parseRockInput } from "@/lib/rocks";
 import type { Rock } from "@/lib/types";
 
@@ -21,7 +22,38 @@ async function rockId(params: Ctx["params"]): Promise<number | null> {
 const badId = () =>
   NextResponse.json({ error: "id must be a positive integer" }, { status: 400 });
 
-// PATCH /api/rocks/:id { title?, start_date?, end_date?, category?, tier?, status? }
+// GET /api/rocks/:id -> { rock, aim, entries } — the rock with the aim it
+// serves and the journal days linked to it (oldest first)
+export async function GET(_req: NextRequest, { params }: Ctx) {
+  const unauth = await requireAuth("GET");
+  if (unauth) return unauth;
+
+  const id = await rockId(params);
+  if (id === null) return badId();
+
+  const db = getSupabaseAdmin();
+  const { data: row, error } = await db.from(T_ROCKS).select("*").eq("id", id).maybeSingle();
+  if (error) return serverError("rocks.get", error);
+  if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const rock = normaliseRock(row);
+
+  const [aimRes, entriesRes] = await Promise.all([
+    rock.aim_id
+      ? db.from(T_AIMS).select("*").eq("id", rock.aim_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    db.from(T_ENTRIES).select("*").eq("rock_id", id).order("day", { ascending: true }),
+  ]);
+  if (aimRes.error) return serverError("rocks.get.aim", aimRes.error);
+  if (entriesRes.error) return serverError("rocks.get.entries", entriesRes.error);
+
+  return NextResponse.json({
+    rock,
+    aim: aimRes.data ? normaliseAim(aimRes.data) : null,
+    entries: entriesRes.data ?? [],
+  });
+}
+
+// PATCH /api/rocks/:id { title?, start_date?, end_date?, category?, tier?, status?, aim_id?, intent?, reflection? }
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   const unauth = await requireAuth("PATCH");
   if (unauth) return unauth;
@@ -61,6 +93,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     .select("*")
     .maybeSingle();
 
+  if (isForeignKeyViolation(error)) return badReference("aim");
   if (error) return serverError("rocks.update", error);
   if (!data) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ ok: true, rock: normaliseRock(data) });

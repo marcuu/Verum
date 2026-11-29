@@ -6,7 +6,12 @@ import { ACCENTS } from "@/lib/lifePlan";
 import { ROCK_CATEGORIES, ROCK_STATUSES, ROCK_TIERS } from "@/lib/types";
 import type { Rock, RockCategory, RockInput, RockStatus, RockTier } from "@/lib/types";
 
+// Everything a write may set: the form fields plus the prompt answers.
+export type RockPatch = RockInput & { intent: string | null; reflection: string | null };
+
 export const MAX_ROCK_TITLE = 80;
+export const MAX_ROCK_INTENT = 2000;
+export const MAX_ROCK_REFLECTION = 4000;
 
 export const ROCK_CATEGORY_META: Record<RockCategory, { label: string; accent: string }> = {
   adventure: { label: "Adventure", accent: ACCENTS.amber },
@@ -40,10 +45,10 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 export function parseRockInput(
   body: unknown,
   { partial = false }: { partial?: boolean } = {}
-): Result<Partial<RockInput>> {
+): Result<Partial<RockPatch>> {
   if (!body || typeof body !== "object") return { ok: false, error: "body required" };
   const b = body as Record<string, unknown>;
-  const out: Partial<RockInput> = {};
+  const out: Partial<RockPatch> = {};
 
   if (!partial || "title" in b) {
     const title = typeof b.title === "string" ? b.title.trim() : "";
@@ -72,6 +77,26 @@ export function parseRockInput(
     if (!oneOf(ROCK_STATUSES, b.status)) return { ok: false, error: "unknown status" };
     out.status = b.status;
   }
+  if ("aim_id" in b) {
+    if (b.aim_id === null || b.aim_id === "") out.aim_id = null;
+    else {
+      const n = Number(b.aim_id);
+      if (!Number.isInteger(n) || n <= 0) return { ok: false, error: "aim_id must be a positive integer or null" };
+      out.aim_id = n;
+    }
+  }
+  for (const [key, max] of [
+    ["intent", MAX_ROCK_INTENT],
+    ["reflection", MAX_ROCK_REFLECTION],
+  ] as const) {
+    if (key in b) {
+      if (b[key] != null && typeof b[key] !== "string")
+        return { ok: false, error: `${key} must be text` };
+      const v = typeof b[key] === "string" ? (b[key] as string).trim() : "";
+      if (v.length > max) return { ok: false, error: `${key} must be ≤ ${max} characters` };
+      out[key] = v || null;
+    }
+  }
   if (out.start_date && out.end_date && out.end_date < out.start_date)
     return { ok: false, error: "end_date must be on or after start_date" };
   if (partial && Object.keys(out).length === 0)
@@ -82,5 +107,11 @@ export function parseRockInput(
 // PostgREST serialises numeric as a string; give clients a number.
 export function normaliseRock(row: Record<string, unknown>): Rock {
   const p = row.forecast_p;
-  return { ...(row as Rock), forecast_p: p === null || p === undefined ? null : Number(p) };
+  return {
+    ...(row as Rock),
+    aim_id: (row.aim_id as number | null | undefined) ?? null,
+    intent: (row.intent as string | null | undefined) ?? null,
+    reflection: (row.reflection as string | null | undefined) ?? null,
+    forecast_p: p === null || p === undefined ? null : Number(p),
+  };
 }

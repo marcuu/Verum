@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { requireAuth } from "@/lib/auth";
 import { isValidDayString } from "@/lib/dates";
 import { T_ROCKS } from "@/lib/constants";
-import { serverError } from "@/lib/apiError";
+import { badReference, isForeignKeyViolation, serverError } from "@/lib/apiError";
 import { normaliseRock, parseRockInput } from "@/lib/rocks";
 
 export const runtime = "nodejs";
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json((data ?? []).map(normaliseRock));
 }
 
-// POST /api/rocks { title, start_date, end_date, category?, tier?, status? }
+// POST /api/rocks { title, start_date, end_date, category?, tier?, status?, aim_id? }
 export async function POST(req: NextRequest) {
   const unauth = await requireAuth("POST");
   if (unauth) return unauth;
@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     .select("*")
     .single();
 
+  if (isForeignKeyViolation(error)) return badReference("aim");
   if (error) return serverError("rocks.create", error);
   return NextResponse.json({ ok: true, rock: normaliseRock(data) });
 }
