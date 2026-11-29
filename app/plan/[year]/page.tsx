@@ -25,7 +25,7 @@ import {
   weekendStats,
 } from "@/lib/yearPlan";
 import { ROCK_CATEGORIES } from "@/lib/types";
-import type { Entry, Rock, RockInput } from "@/lib/types";
+import type { Aim, Entry, Rock, RockInput } from "@/lib/types";
 import RockForm, { emptyRock, rockToInput } from "@/components/RockForm";
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -39,6 +39,7 @@ export default function YearPlan() {
   const today = todayISO();
 
   const [rocks, setRocks] = useState<Rock[]>([]);
+  const [aims, setAims] = useState<Aim[]>([]);
   const [entryDays, setEntryDays] = useState<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -50,10 +51,12 @@ export default function YearPlan() {
     Promise.all([
       api<Rock[]>(`/rocks?from=${year}-01-01&to=${year}-12-31`),
       api<Entry[]>("/entries").catch(() => [] as Entry[]),
+      api<Aim[]>("/aims").catch(() => [] as Aim[]),
     ])
-      .then(([r, e]) => {
+      .then(([r, e, a]) => {
         if (cancelled) return;
         setRocks(r);
+        setAims(a);
         setEntryDays(new Set(e.filter((x) => x.day.startsWith(`${year}-`)).map((x) => x.day)));
         setLoaded(true);
       })
@@ -238,6 +241,7 @@ export default function YearPlan() {
           <RockForm
             key={editing.id}
             initial={rockToInput(editing)}
+            aims={aims}
             editing
             onSubmit={(input) => onUpdate(editing.id, input)}
             onCancel={() => setEditingId(null)}
@@ -247,6 +251,7 @@ export default function YearPlan() {
           <RockForm
             key={`new-${rocks.length}`}
             initial={emptyRock(thisYear && today >= `${year}-01-01` ? today : `${year}-01-01`)}
+            aims={aims}
             editing={false}
             onSubmit={onCreate}
           />
@@ -262,10 +267,10 @@ export default function YearPlan() {
               >
                 <span className="anchor-swatch" aria-hidden="true" />
                 <span className="anchor-main">
-                  <span className="anchor-title">
+                  <Link className="anchor-title plan-link" href={`/rock/${r.id}`}>
                     {r.tier === "misogi" && "★ "}
                     {r.title}
-                  </span>
+                  </Link>
                   <span className="anchor-meta">
                     {r.start_date === r.end_date ? r.start_date : `${r.start_date} → ${r.end_date}`} ·{" "}
                     {ROCK_TIER_META[r.tier].label} · {r.status}

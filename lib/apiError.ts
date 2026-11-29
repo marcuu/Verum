@@ -7,3 +7,17 @@ export function serverError(context: string, error: unknown): NextResponse {
   console.error(`[verum] ${context}:`, error);
   return NextResponse.json({ error: "internal_error" }, { status: 500 });
 }
+
+// A write that pointed at a row that doesn't exist (Postgres FK violation)
+// is the caller's mistake, not ours: answer 400 instead of 500.
+export function isForeignKeyViolation(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === "object" &&
+    (error as { code?: string }).code === "23503"
+  );
+}
+
+export function badReference(what: string): NextResponse {
+  return NextResponse.json({ error: `unknown ${what}` }, { status: 400 });
+}

@@ -43,7 +43,10 @@ import { GET as getSettings, PUT as putSettings } from "@/app/api/life-settings/
 import { GET as listChapters, POST as createChapter } from "@/app/api/chapters/route";
 import { PATCH as patchChapter, DELETE as deleteChapter } from "@/app/api/chapters/[id]/route";
 import { GET as listRocks, POST as createRock } from "@/app/api/rocks/route";
-import { PATCH as patchRock, DELETE as deleteRock } from "@/app/api/rocks/[id]/route";
+import { GET as getRock, PATCH as patchRock, DELETE as deleteRock } from "@/app/api/rocks/[id]/route";
+import { GET as listAims, POST as createAim } from "@/app/api/aims/route";
+import { GET as getAim, PATCH as patchAim, DELETE as deleteAim } from "@/app/api/aims/[id]/route";
+import { PATCH as linkEntry } from "@/app/api/entries/[day]/route";
 
 const req = (url: string, method: string, body?: unknown) =>
   new NextRequest(`http://localhost:3000${url}`, {
@@ -85,6 +88,15 @@ describe("life plan routes: auth", () => {
     expect((await createRock(req("/api/rocks", "POST", {}))).status).toBe(401);
     expect((await patchRock(req("/api/rocks/1", "PATCH", {}), ctx("1"))).status).toBe(401);
     expect((await deleteRock(req("/api/rocks/1", "DELETE"), ctx("1"))).status).toBe(401);
+    expect((await getRock(req("/api/rocks/1", "GET"), ctx("1"))).status).toBe(401);
+    expect((await listAims()).status).toBe(401);
+    expect((await createAim(req("/api/aims", "POST", {}))).status).toBe(401);
+    expect((await getAim(req("/api/aims/1", "GET"), ctx("1"))).status).toBe(401);
+    expect((await patchAim(req("/api/aims/1", "PATCH", {}), ctx("1"))).status).toBe(401);
+    expect((await deleteAim(req("/api/aims/1", "DELETE"), ctx("1"))).status).toBe(401);
+    expect(
+      (await linkEntry(req("/api/entries/2026-11-29", "PATCH", { rock_id: 1 }), { params: Promise.resolve({ day: "2026-11-29" }) })).status
+    ).toBe(401);
     expect(writes).toHaveLength(0);
   });
 
@@ -211,5 +223,48 @@ describe("rock routes", () => {
     const res = await patchRock(req("/api/rocks/1", "PATCH", { end_date: "2027-04-01" }), ctx("1"));
     expect(res.status).toBe(400);
     expect(writes).toHaveLength(0);
+  });
+});
+
+describe("phase 4 routes", () => {
+  beforeEach(login);
+  const dayCtx = (day: string) => ({ params: Promise.resolve({ day }) });
+
+  it("turns a missing FK target into a 400, not a 500", async () => {
+    rowResult = { data: null, error: { code: "23503", message: "fk" } };
+    const aim = await createAim(req("/api/aims", "POST", { title: "x", chapter_id: 999 }));
+    expect(aim.status).toBe(400);
+    expect(await aim.json()).toEqual({ error: "unknown chapter" });
+
+    const rock = await createRock(
+      req("/api/rocks", "POST", { title: "x", start_date: "2027-01-01", end_date: "2027-01-01", aim_id: 999 })
+    );
+    expect(rock.status).toBe(400);
+
+    const link = await linkEntry(req("/api/entries/2026-11-29", "PATCH", { rock_id: 999 }), dayCtx("2026-11-29"));
+    expect(link.status).toBe(400);
+  });
+
+  it("links and unlinks an entry; validates the body; 404s with no entry", async () => {
+    rowResult = { data: { day: "2026-11-29", rock_id: 3 }, error: null };
+    const ok = await linkEntry(req("/api/entries/2026-11-29", "PATCH", { rock_id: 3 }), dayCtx("2026-11-29"));
+    expect(ok.status).toBe(200);
+    expect(writes[0]).toMatchObject({ op: "update", row: { rock_id: 3 } });
+
+    rowResult = { data: { day: "2026-11-29", rock_id: null }, error: null };
+    expect((await linkEntry(req("/api/entries/2026-11-29", "PATCH", { rock_id: null }), dayCtx("2026-11-29"))).status).toBe(200);
+
+    expect((await linkEntry(req("/api/entries/2026-11-29", "PATCH", {}), dayCtx("2026-11-29"))).status).toBe(400);
+    expect((await linkEntry(req("/api/entries/2026-11-29", "PATCH", { rock_id: "x" }), dayCtx("2026-11-29"))).status).toBe(400);
+    expect((await linkEntry(req("/api/entries/nope", "PATCH", { rock_id: 1 }), dayCtx("nope"))).status).toBe(400);
+
+    rowResult = { data: null, error: null };
+    expect((await linkEntry(req("/api/entries/2026-11-29", "PATCH", { rock_id: 1 }), dayCtx("2026-11-29"))).status).toBe(404);
+  });
+
+  it("404s a missing rock or aim detail", async () => {
+    rowResult = { data: null, error: null };
+    expect((await getRock(req("/api/rocks/5", "GET"), ctx("5"))).status).toBe(404);
+    expect((await getAim(req("/api/aims/5", "GET"), ctx("5"))).status).toBe(404);
   });
 });

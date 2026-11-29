@@ -19,6 +19,7 @@ import QuoteBox from "@/components/QuoteBox";
 import EntryRow from "@/components/EntryRow";
 import PastEntries from "@/components/PastEntries";
 import LifePlan from "@/components/LifePlan";
+import TodayPlan from "@/components/TodayPlan";
 import { useLifeSettings } from "@/lib/useLifeSettings";
 import StreakBanner from "@/components/StreakBanner";
 import NotificationSettings from "@/components/NotificationSettings";
@@ -755,6 +756,11 @@ export default function Home() {
         <PastEntries entries={pastEntries} today={todayISO()} />
 
         <StreakBanner streak={streak} />
+
+        <TodayPlan
+          today={todayISO()}
+          todayEntry={entries.find((e) => e.day === todayISO()) ?? null}
+        />
 
         {/* ── Birthday moment: the year that just closed, offered quietly ── */}
         {birthday.active && birthday.closedAge !== null && (

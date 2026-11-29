@@ -14,6 +14,8 @@ import { isValidDayString } from "@/lib/dates";
 import { addDaysUTC, parseISODateUTC, toISODateUTC } from "@/lib/lifeWeeks";
 import { ROCK_CATEGORY_META, ROCK_TIER_META } from "@/lib/rocks";
 import { CAPTURE_PROMPT } from "@/lib/constants";
+import { linkableRocks } from "@/lib/rockPrompts";
+import RockLinkSelect from "@/components/RockLinkSelect";
 import type { Entry, Rock } from "@/lib/types";
 
 function shift(day: string, n: number): string {
@@ -38,6 +40,8 @@ export default function DayView() {
   const writable = valid && day <= today;
 
   const [rocks, setRocks] = useState<Rock[]>([]);
+  const [nearby, setNearby] = useState<Rock[]>([]);
+  const [rockId, setRockId] = useState<number | null>(null);
   const [saved, setSaved] = useState("");
   const [draft, setDraft] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -47,12 +51,14 @@ export default function DayView() {
     if (!valid) return;
     let cancelled = false;
     Promise.all([
-      api<Rock[]>(`/rocks?from=${day}&to=${day}`),
+      api<Rock[]>(`/rocks?from=${shift(day, -7)}&to=${day}`),
       api<Entry>(`/entries/${day}`),
     ])
       .then(([r, e]) => {
         if (cancelled) return;
-        setRocks(r);
+        setRocks(r.filter((x) => x.start_date <= day && day <= x.end_date));
+        setNearby(linkableRocks(r, day));
+        setRockId(e.rock_id ?? null);
         setSaved(e.text ?? "");
         setDraft(e.text ?? "");
         setLoaded(true);
@@ -122,7 +128,9 @@ export default function DayView() {
               >
                 <span className="anchor-swatch" aria-hidden="true" />
                 <span className="anchor-main">
-                  <span className="anchor-title">{r.title}</span>
+                  <Link className="anchor-title plan-link" href={`/rock/${r.id}`}>
+                    {r.title}
+                  </Link>
                   <span className="anchor-meta">
                     {r.start_date === r.end_date ? r.start_date : `${r.start_date} → ${r.end_date}`} ·{" "}
                     {ROCK_TIER_META[r.tier].label} · {r.status}
@@ -163,6 +171,15 @@ export default function DayView() {
           </div>
         ) : (
           <p className="remaining-empty">This day hasn&rsquo;t happened yet.</p>
+        )}
+        {loaded && saved && (
+          <RockLinkSelect
+            key={`${day}-${rockId ?? "none"}`}
+            day={day}
+            rockId={rockId}
+            candidates={nearby}
+            onChange={setRockId}
+          />
         )}
         {status && <p className="life-settings-status">{status}</p>}
       </section>

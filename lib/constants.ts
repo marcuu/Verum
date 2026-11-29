@@ -41,5 +41,6 @@ export const T_ANCHORS = "verum_anchors";
 export const T_LIFE_SETTINGS = "verum_life_settings";
 export const T_CHAPTERS = "verum_chapters";
 export const T_ROCKS = "verum_rocks";
+export const T_AIMS = "verum_aims";
 
 export const isCore = (score: number) => score >= CORE_THRESHOLD;

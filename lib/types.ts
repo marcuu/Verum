@@ -2,6 +2,7 @@ export type Entry = {
   id?: number;
   day: string;
   text: string;
+  rock_id?: number | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -106,6 +107,9 @@ export type Rock = {
   tier: RockTier;
   forecast_p: number | null;
   status: RockStatus;
+  aim_id: number | null;
+  intent: string | null;
+  reflection: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -113,4 +117,22 @@ export type Rock = {
 export type RockInput = Pick<
   Rock,
   "title" | "start_date" | "end_date" | "category" | "tier" | "status"
->;
+> & { aim_id?: number | null };
+
+export const AIM_STATUSES = ["open", "done", "dropped"] as const;
+export type AimStatus = (typeof AIM_STATUSES)[number];
+
+// Row of verum_aims.
+export type Aim = {
+  id: number;
+  chapter_id: number | null;
+  title: string;
+  category: RockCategory;
+  target_year: number | null;
+  forecast_p: number | null;
+  status: AimStatus;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type AimInput = Pick<Aim, "title" | "chapter_id" | "category" | "target_year" | "status">;

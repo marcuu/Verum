@@ -20,6 +20,9 @@ const rock = (id: number, start_date: string, end_date: string, extra: Partial<R
   tier: "other",
   forecast_p: null,
   status: "planned",
+  aim_id: null,
+  intent: null,
+  reflection: null,
   ...extra,
 });
 
